@@ -54,6 +54,10 @@ def bench_flash_attention(BATCH_SIZE, NUM_HEADS, SEQ_LEN, HEAD_DIM, causal, mode
     assert mode in ["fwd", "bwd"]
     dtype = torch.float16
     if "pytorch" in provider:
+        # Eager backward keeps the full O(SEQ_LEN^2) graph alive (retain_graph=True), which OOMs
+        # at long sequences; skip it past 4096. Forward fits, so it still sweeps to 8192.
+        if mode == "bwd" and SEQ_LEN > 4096:
+            return float("nan")
         q = torch.randn((BATCH_SIZE, NUM_HEADS, SEQ_LEN, HEAD_DIM), dtype=dtype, device=device, requires_grad=True)
         k = torch.randn((BATCH_SIZE, NUM_HEADS, SEQ_LEN, HEAD_DIM), dtype=dtype, device=device, requires_grad=True)
         v = torch.randn((BATCH_SIZE, NUM_HEADS, SEQ_LEN, HEAD_DIM), dtype=dtype, device=device, requires_grad=True)
